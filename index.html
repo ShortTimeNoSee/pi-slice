@@ -1,0 +1,521 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>The Pi Slice</title>
+    <style>
+        :root {
+            --primary: #00897b;
+            --primary-dark: #005b4f;
+            --primary-light: #e0f2f1;
+            --surface: #ffffff;
+            --bg: #f4f6f8;
+            --text-main: #101820;
+            --text-sub: #5f6368;
+            --border: #dadee1;
+            --focus: rgba(0, 137, 123, 0.25);
+            
+            --radius-lg: 24px;
+            --radius-sm: 12px;
+            --pad: 2rem;
+            
+            --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --font-mono: "SF Mono", "Menlo", "Consolas", "Monaco", monospace;
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --primary: #4db6ac;
+                --primary-dark: #80cbc4;
+                --primary-light: rgba(77, 182, 172, 0.1);
+                --surface: #1e1e1e;
+                --bg: #121212;
+                --text-main: #e8eaed;
+                --text-sub: #9aa0a6;
+                --border: #3c4043;
+                --focus: rgba(77, 182, 172, 0.2);
+            }
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: var(--font-sans);
+            background-color: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+        }
+
+        .layout-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 2rem;
+            width: 100%;
+            max-width: 1100px;
+            margin: 0 auto;
+        }
+
+        @media (min-width: 960px) {
+            .layout-grid {
+                grid-template-columns: 1fr 1fr;
+                align-items: stretch;
+                height: 85vh; 
+                max-height: 800px;
+            }
+        }
+
+        .card {
+            background-color: var(--surface);
+            border-radius: var(--radius-lg);
+            box-shadow: 0 4px 24px rgba(0,0,0,0.06);
+            border: 1px solid var(--border);
+            padding: var(--pad);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .vis-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        svg {
+            width: 100%;
+            height: 100%;
+            max-width: 420px;
+            overflow: visible;
+        }
+
+        .axis { stroke: var(--border); stroke-width: 1; stroke-dasharray: 4, 4; }
+        .guide { fill: none; stroke: var(--border); stroke-width: 2; }
+        .slice {
+            fill: var(--primary);
+            fill-opacity: 0.2;
+            stroke: var(--primary);
+            stroke-width: 3;
+            stroke-linejoin: round;
+        }
+        .origin { fill: var(--text-main); }
+
+        .header { margin-bottom: 2.5rem; }
+        
+        h1 {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--text-main);
+            margin-bottom: 0.25rem;
+            letter-spacing: -0.02em;
+        }
+
+        .subtitle {
+            color: var(--text-sub);
+            font-size: 0.95rem;
+        }
+
+        .control-block { margin-bottom: 2rem; }
+
+        .label-wrap {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 0.75rem;
+        }
+
+        label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            font-weight: 700;
+            color: var(--text-sub);
+        }
+
+        .input-box {
+            position: relative;
+            display: flex;
+            align-items: center;
+            /* No margin bottom here, spacing handled by slider margin-top */
+        }
+
+        input[type="text"] {
+            width: 100%;
+            font-family: var(--font-mono);
+            font-size: 1.25rem;
+            padding: 1rem 1rem;
+            border: 2px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: var(--bg);
+            color: var(--text-main);
+            transition: all 0.2s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 4px var(--focus);
+        }
+
+        .unit {
+            position: absolute;
+            right: 1.25rem;
+            color: var(--text-sub);
+            font-weight: 600;
+            font-size: 1.1rem;
+            pointer-events: none;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+            margin-top: 1.5rem;
+            cursor: pointer;
+            display: block;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 28px;
+            width: 28px;
+            border-radius: 50%;
+            background: var(--surface);
+            border: 2px solid var(--primary);
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+            margin-top: -11px; /* (6px - 28px) / 2 = -11px */
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        /* Focus States */
+        input[type="range"]:focus {
+            outline: none;
+        }
+        
+        input[type="range"]:focus::-webkit-slider-thumb {
+            box-shadow: 0 0 0 4px var(--focus);
+            transform: scale(1.05);
+        }
+        
+        input[type="range"]::-moz-range-track {
+            width: 100%;
+            height: 6px;
+            cursor: pointer;
+            background: var(--border);
+            border-radius: 4px;
+        }
+        
+        input[type="range"]::-moz-range-thumb {
+            height: 28px;
+            width: 28px;
+            border: 2px solid var(--primary);
+            border-radius: 50%;
+            background: var(--surface);
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.15);
+        }
+
+        .stats-block {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin-top: auto;
+        }
+
+        .stat-item {
+            background-color: var(--primary-light);
+            border-radius: var(--radius-sm);
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+            cursor: pointer;
+            transition: background-color 0.2s;
+            min-height: 80px;
+            justify-content: center;
+        }
+
+        .stat-item:active { filter: brightness(0.95); }
+
+        .stat-head {
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            font-weight: 700;
+            color: var(--text-sub);
+            letter-spacing: 0.05em;
+        }
+
+        .stat-val {
+            font-family: var(--font-mono);
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--primary-dark);
+            white-space: normal;
+            word-break: break-all;
+            line-height: 1.2;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background-color: var(--text-main);
+            color: var(--surface);
+            padding: 0.75rem 1.5rem;
+            border-radius: 50px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 1000;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.15);
+            width: max-content;
+        }
+
+        .toast.in {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        @media (max-width: 600px) {
+            body { padding: 0.5rem; }
+            .card { padding: 1.5rem; }
+            h1 { font-size: 1.75rem; }
+            .stats-block { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="layout-grid">
+        
+        <div class="card">
+            <div class="vis-container">
+                <svg viewBox="-105 -105 210 210">
+                    <line x1="-100" y1="0" x2="100" y2="0" class="axis" />
+                    <line x1="0" y1="-100" x2="0" y2="100" class="axis" />
+                    <circle cx="0" cy="0" r="100" class="guide" />
+                    <path id="path-slice" class="slice" d="" />
+                    <circle cx="0" cy="0" r="2.5" class="origin" />
+                </svg>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="header">
+                <h1>The Pi Slice</h1>
+                <p class="subtitle">Polar Coordinate & Area Tool</p>
+            </div>
+
+            <div class="control-block">
+                <div class="label-wrap">
+                    <label for="inp-angle">Angle (Coefficient of &pi;)</label>
+                </div>
+                <div class="input-box">
+                    <input type="text" id="inp-angle" inputmode="text" placeholder="0.25">
+                    <span class="unit">&pi;</span>
+                </div>
+                <input type="range" id="slide-angle" min="0.01" max="2.00" step="0.01">
+            </div>
+
+            <div class="control-block">
+                <div class="label-wrap">
+                    <label for="inp-radius">Radius (r)</label>
+                </div>
+                <div class="input-box">
+                    <input type="text" id="inp-radius" inputmode="text" placeholder="1.00">
+                </div>
+                <input type="range" id="slide-radius" min="0.00" max="1.00" step="0.01">
+            </div>
+
+            <div class="stats-block">
+                <div class="stat-item" onclick="copy('val-polar', 'Polar')" role="button" tabindex="0">
+                    <div class="stat-head">Polar Coordinate</div>
+                    <div class="stat-val" id="val-polar">--</div>
+                </div>
+                <div class="stat-item" onclick="copy('val-area', 'Area')" role="button" tabindex="0">
+                    <div class="stat-head">Slice Area</div>
+                    <div class="stat-val" id="val-area">--</div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="toast" class="toast">Copied to clipboard</div>
+
+    <script>
+        /* --- CONFIGURATION --- */
+        const SVG_SCALE = 100;
+        const UNICODE_FRACTIONS = {
+            '½': 0.5, '⅓': 1/3, '⅔': 2/3, '¼': 0.25, '¾': 0.75, 
+            '⅕': 0.2, '⅖': 0.4, '⅗': 0.6, '⅘': 0.8, '⅙': 1/6, '⅚': 5/6, '⅛': 0.125
+        };
+
+        /* --- STATE --- */
+        const state = {
+            angle: 0.25,
+            radius: 1.00
+        };
+
+        /* --- DOM REFS --- */
+        const ui = {
+            angleIn: document.getElementById('inp-angle'),
+            angleSl: document.getElementById('slide-angle'),
+            radIn: document.getElementById('inp-radius'),
+            radSl: document.getElementById('slide-radius'),
+            path: document.getElementById('path-slice'),
+            outPolar: document.getElementById('val-polar'),
+            outArea: document.getElementById('val-area'),
+            toast: document.getElementById('toast')
+        };
+
+        /* --- INIT --- */
+        function init() {
+            try {
+                const saved = localStorage.getItem('piSlice_v4');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    state.angle = clamp(parsed.angle, 0.01, 2);
+                    state.radius = clamp(parsed.radius, 0, 1);
+                }
+            } catch (e) {}
+
+            ui.angleSl.addEventListener('input', handleSlider);
+            ui.radSl.addEventListener('input', handleSlider);
+            
+            ui.angleIn.addEventListener('input', handleTyping);
+            ui.radIn.addEventListener('input', handleTyping);
+
+            // Initial Sync
+            ui.angleIn.value = state.angle.toFixed(2);
+            ui.angleSl.value = state.angle;
+            ui.radIn.value = state.radius.toFixed(2);
+            ui.radSl.value = state.radius;
+
+            render();
+        }
+
+        /* --- INPUT HANDLING --- */
+        function parseComplexInput(str) {
+            if (!str) return NaN;
+            str = str.trim();
+            if (UNICODE_FRACTIONS[str]) return UNICODE_FRACTIONS[str];
+            if (str.includes('/')) {
+                const parts = str.split('/');
+                if (parts.length === 2) {
+                    const num = parseFloat(parts[0]);
+                    const den = parseFloat(parts[1]);
+                    if (!isNaN(num) && !isNaN(den) && den !== 0) return num / den;
+                }
+            }
+            return parseFloat(str);
+        }
+
+        function handleSlider(e) {
+            const isAngle = e.target === ui.angleSl;
+            let val = parseFloat(e.target.value);
+
+            if (isAngle) {
+                state.angle = val;
+                ui.angleIn.value = val.toFixed(2);
+            } else {
+                state.radius = val;
+                ui.radIn.value = val.toFixed(2);
+            }
+            save();
+            render();
+        }
+
+        function handleTyping(e) {
+            const isAngle = e.target === ui.angleIn;
+            const raw = e.target.value;
+            const val = parseComplexInput(raw);
+
+            if (isNaN(val)) return;
+
+            if (isAngle) {
+                let clamped = clamp(val, 0.00001, 2);
+                state.angle = clamped;
+                ui.angleSl.value = clamped;
+            } else {
+                let clamped = clamp(val, 0, 1);
+                state.radius = clamped;
+                ui.radSl.value = clamped;
+            }
+            save();
+            render();
+        }
+
+        /* --- RENDER --- */
+        function render() {
+            const rPx = state.radius * SVG_SCALE;
+            
+            if (rPx < 0.01) {
+                ui.path.setAttribute('d', 'M 0 0');
+                updateText(0);
+                return;
+            }
+
+            const theta = state.angle * Math.PI;
+            const x = rPx * Math.cos(theta);
+            const y = -rPx * Math.sin(theta);
+            const largeArc = state.angle > 1 ? 1 : 0;
+            
+            let d;
+            if (Math.abs(state.angle - 2) < 0.001) {
+                d = `M ${rPx},0 A ${rPx},${rPx} 0 1,0 -${rPx},0 A ${rPx},${rPx} 0 1,0 ${rPx},0 Z`;
+            } else {
+                d = `M 0 0 L ${rPx} 0 A ${rPx} ${rPx} 0 ${largeArc} 0 ${x} ${y} Z`;
+            }
+            ui.path.setAttribute('d', d);
+            updateText(theta);
+        }
+
+        function updateText(theta) {
+            const rTxt = parseFloat(state.radius.toFixed(4));
+            const aTxt = parseFloat(state.angle.toFixed(4));
+            ui.outPolar.textContent = `(${rTxt}, ${aTxt}π)`;
+            const area = 0.5 * Math.pow(state.radius, 2) * theta;
+            ui.outArea.textContent = area.toFixed(5);
+        }
+
+        /* --- UTILS --- */
+        function clamp(num, min, max) {
+            return Math.min(Math.max(num, min), max);
+        }
+
+        function save() {
+            localStorage.setItem('piSlice_v4', JSON.stringify(state));
+        }
+
+        window.copy = (id, label) => {
+            const txt = document.getElementById(id).textContent;
+            navigator.clipboard.writeText(txt).then(() => {
+                ui.toast.textContent = `${label} copied!`;
+                ui.toast.classList.add('in');
+                setTimeout(() => ui.toast.classList.remove('in'), 2000);
+            });
+        };
+
+        init();
+    </script>
+</body>
+</html>
